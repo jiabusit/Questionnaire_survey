@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Table, Button, Space, message, Modal, Form, Input, Card, Layout, Row, Col } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined } from '@ant-design/icons'; // 引入预览图标
-import axios from 'axios';
+import api from '../api';
 import { useDrop } from 'react-dnd';
 import { ItemTypes } from '../components/dnd/ItemTypes';
 import DraggableQuestion from '../components/dnd/DraggableQuestion';
@@ -124,7 +124,7 @@ const QuestionTemplatePage = () => {
 
   const fetchTemplates = async () => {
     setLoading(true);
-    try { const response = await axios.get('http://127.0.0.1:8000/api/questiontemplates/'); setTemplates(response.data); }
+    try { const response = await api.get('/api/questiontemplates/'); setTemplates(response.data); }
     catch (error) { message.error('获取问题模板列表失败'); }
     finally { setLoading(false); }
   };
@@ -136,7 +136,7 @@ const QuestionTemplatePage = () => {
   const handlePreview = (record) => { setPreviewingTemplate(record); setIsPreviewModalVisible(true); }; // Function to open preview
 
   const handleDelete = async (record) => {
-    try { await axios.delete(`http://127.0.0.1:8000/api/questiontemplates/${record.id}/`); message.success('模板删除成功'); fetchTemplates(); }
+    try { await api.delete(`/api/questiontemplates/${record.id}/`); message.success('模板删除成功'); fetchTemplates(); }
     catch (error) { message.error('删除模板失败'); }
   };
 
@@ -146,15 +146,15 @@ const QuestionTemplatePage = () => {
     try {
       let templateId;
       if (editingTemplate) {
-        const tr = await axios.put(`http://127.0.0.1:8000/api/questiontemplates/${editingTemplate.id}/`, { name });
+        const tr = await api.put(`/api/questiontemplates/${editingTemplate.id}/`, { name });
         templateId = tr.data.id;
         const existingQs = editingTemplate.questions || [];
-        await Promise.all(existingQs.map(q => axios.delete(`http://127.0.0.1:8000/api/templatequestions/${q.id}/`)));
+        await Promise.all(existingQs.map(q => api.delete(`/api/templatequestions/${q.id}/`)));
       } else {
-        const tr = await axios.post('http://127.0.0.1:8000/api/questiontemplates/', { name });
+        const tr = await api.post('/api/questiontemplates/', { name });
         templateId = tr.data.id;
       }
-      await Promise.all(questions.map(q => axios.post('http://127.0.0.1:8000/api/templatequestions/', { ...q, template: templateId })));
+      await Promise.all(questions.map(q => api.post('/api/templatequestions/', { ...q, template: templateId })));
       message.success('模板保存成功');
       setIsModalVisible(false);
       fetchTemplates();

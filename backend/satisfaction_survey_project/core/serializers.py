@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from .models import (
     User, Owner, QuestionTemplate, TemplateQuestion, 
-    Survey, SurveyQuestion, SurveyTask, SurveyInvitation, SurveyResponse, SystemLog, SystemSettings
+    Survey, SurveyQuestion, SurveyTask, SurveyInvitation, SurveyResponse, SystemLog, SystemSettings, RolePermission
 )
 
 
@@ -28,6 +28,13 @@ class UserSerializer(serializers.ModelSerializer):
             instance.set_password(password)
         instance.save()
         return instance
+
+
+class RolePermissionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RolePermission
+        fields = ('id', 'role', 'permission', 'is_allowed')
+        read_only_fields = ('id',)
 
 
 class OwnerSerializer(serializers.ModelSerializer):
@@ -112,7 +119,8 @@ class SurveyResponseSerializer(serializers.ModelSerializer):
         return {
             'id': obj.question.id,
             'question_text': obj.question.question_text,
-            'question_type': obj.question.question_type
+            'question_type': obj.question.question_type,
+            'choices': obj.question.choices
         }
 
     def get_invitation(self, obj):
@@ -179,7 +187,7 @@ class SystemLogSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = SystemLog
-        fields = ['id', 'user', 'user_id', 'action_type', 'description', 'ip_address', 'timestamp']
+        fields = ['id', 'user', 'user_id', 'action_type', 'description', 'owner', 'task', 'survey', 'status', 'ip_address', 'timestamp']
 
 
 class SystemSettingsSerializer(serializers.ModelSerializer):

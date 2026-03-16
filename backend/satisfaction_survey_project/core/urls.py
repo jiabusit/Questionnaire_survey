@@ -2,7 +2,8 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import (
     UserViewSet, OwnerViewSet, QuestionTemplateViewSet, TemplateQuestionViewSet,
-    SurveyViewSet, SurveyTaskViewSet, SurveyInvitationViewSet, SurveyResponseViewSet, SystemLogViewSet, SystemSettingsViewSet
+    SurveyViewSet, SurveyTaskViewSet, SurveyInvitationViewSet, SurveyResponseViewSet, 
+    SystemLogViewSet, SystemSettingsViewSet, RolePermissionViewSet
 )
 
 router = DefaultRouter()
@@ -16,6 +17,7 @@ router.register(r'surveyinvitations', SurveyInvitationViewSet, basename='surveyi
 router.register(r'surveyresponses', SurveyResponseViewSet, basename='surveyresponse')
 router.register(r'logs', SystemLogViewSet, basename='systemlog')
 router.register(r'system-settings', SystemSettingsViewSet, basename='systemsettings')
+router.register(r'role-permissions', RolePermissionViewSet, basename='rolepermission')
 
 urlpatterns = [
     path('', include(router.urls)),

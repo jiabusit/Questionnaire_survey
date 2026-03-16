@@ -32,6 +32,52 @@ class User(AbstractUser):
         verbose_name = "用户"
         verbose_name_plural = "用户"
 
+
+# 权限模型
+class RolePermission(models.Model):
+    """角色权限模型"""
+    ROLE_CHOICES = (
+        ('admin', '管理员'),
+        ('manager', '运营经理'),
+        ('customer_service', '客服'),
+    )
+    
+    PERMISSION_CHOICES = (
+        ('users_view', '查看用户'),
+        ('users_create', '创建用户'),
+        ('users_edit', '编辑用户'),
+        ('users_delete', '删除用户'),
+        ('owners_view', '查看业主'),
+        ('owners_create', '创建业主'),
+        ('owners_edit', '编辑业主'),
+        ('owners_delete', '删除业主'),
+        ('surveys_view', '查看问卷'),
+        ('surveys_create', '创建问卷'),
+        ('surveys_edit', '编辑问卷'),
+        ('surveys_delete', '删除问卷'),
+        ('templates_view', '查看模板'),
+        ('templates_create', '创建模板'),
+        ('templates_edit', '编辑模板'),
+        ('templates_delete', '删除模板'),
+        ('tasks_view', '查看任务'),
+        ('tasks_create', '创建任务'),
+        ('tasks_edit', '编辑任务'),
+        ('tasks_delete', '删除任务'),
+        ('responses_view', '查看回答'),
+        ('responses_export', '导出回答'),
+        ('logs_view', '查看日志'),
+        ('settings_edit', '编辑设置'),
+    )
+    
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, verbose_name="角色")
+    permission = models.CharField(max_length=30, choices=PERMISSION_CHOICES, verbose_name="权限")
+    is_allowed = models.BooleanField(default=False, verbose_name="是否允许")
+    
+    class Meta:
+        unique_together = ('role', 'permission')
+        verbose_name = "角色权限"
+        verbose_name_plural = "角色权限"
+
 # 业主信息模型
 class Owner(models.Model):
     name = models.CharField(max_length=100, verbose_name="姓名")
@@ -224,10 +270,17 @@ class SystemLog(models.Model):
         ('logout', '登出'),
         ('import', '导入'),
         ('export', '导出'),
+        ('start_call', '开始外呼'),
+        ('update_call_result', '更新通话结果'),
+        ('submit_survey', '提交问卷'),
     )
     user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, verbose_name='操作用户')
     action_type = models.CharField(max_length=20, choices=ACTION_TYPES, verbose_name='操作类型')
-    description = models.TextField(verbose_name='操作描述')
+    description = models.TextField(verbose_name='操作描述', blank=True, null=True)
+    owner = models.CharField(max_length=100, verbose_name='业主', blank=True, null=True)
+    task = models.CharField(max_length=255, verbose_name='任务', blank=True, null=True)
+    survey = models.CharField(max_length=255, verbose_name='问卷', blank=True, null=True)
+    status = models.CharField(max_length=50, verbose_name='状态', blank=True, null=True)
     ip_address = models.CharField(max_length=50, verbose_name='IP地址', blank=True, null=True)
     timestamp = models.DateTimeField(auto_now_add=True, verbose_name='操作时间')
 

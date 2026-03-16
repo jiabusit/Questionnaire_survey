@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Table, Button, Space, message, Modal, Form, Input, Select } from 'antd';
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
-import axios from 'axios';
+import api from '../api';
 
 const SurveyManagementPage = () => {
   const [surveys, setSurveys] = useState([]);
@@ -13,7 +13,7 @@ const SurveyManagementPage = () => {
   const fetchSurveys = async () => {
     setLoading(true);
     try {
-      const response = await axios.get('http://127.0.0.1:8000/api/surveys/');
+      const response = await api.get('/api/surveys/');
       setSurveys(response.data);
     } catch (error) {
       message.error('获取问卷列表失败');
@@ -25,7 +25,7 @@ const SurveyManagementPage = () => {
 
   const fetchTemplates = async () => {
     try {
-        const response = await axios.get('http://127.0.0.1:8000/api/questiontemplates/');
+        const response = await api.get('/api/questiontemplates/');
         setTemplates(response.data);
       } catch (error) {
         message.error('获取问卷模板列表失败');
@@ -40,7 +40,7 @@ const SurveyManagementPage = () => {
   const handleCreateSurvey = async () => {
     try {
       const values = await form.validateFields();
-      await axios.post('http://127.0.0.1:8000/api/surveys/create_from_template/', {
+      await api.post('/api/surveys/create_from_template/', {
         name: values.name,
         template_id: values.templateId,
       });
@@ -56,7 +56,7 @@ const SurveyManagementPage = () => {
 
   const handleDeleteSurvey = async (id) => {
     try {
-      await axios.delete(`http://127.0.0.1:8000/api/surveys/${id}/`);
+      await api.delete(`/api/surveys/${id}/`);
       message.success(`问卷删除成功`);
       fetchSurveys();
     } catch (error) {
@@ -69,15 +69,33 @@ const SurveyManagementPage = () => {
     { title: '问卷名称', dataIndex: 'name', key: 'name' },
     { title: '来源模板', dataIndex: 'source_template_name', key: 'source_template_name' },
     { title: '问题数量', key: 'questions_count', render: (_, record) => record.questions?.length || 0 },
-    { title: '创建时间', dataIndex: 'created_at', key: 'created_at' },
-    {
-      title: '操作',
-      key: 'action',
+    { 
+      title: '创建时间', 
+      dataIndex: 'created_at', 
+      key: 'created_at',
+      render: (created_at) => {
+        if (!created_at) return '-';
+        // 转换为北京时间
+        const date = new Date(created_at);
+        return date.toLocaleString('zh-CN', {
+          timeZone: 'Asia/Shanghai',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+      }
+    },
+    { 
+      title: '操作', 
+      key: 'action', 
       render: (_, record) => (
         <Space size="middle">
           <Button icon={<DeleteOutlined />} danger onClick={() => handleDeleteSurvey(record.id)}>删除</Button>
         </Space>
-      ),
+      ), 
     },
   ];
 

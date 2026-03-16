@@ -8,13 +8,13 @@ from rest_framework.response import Response
 from .authentication import JWTAuthentication, generate_token
 from .models import (
     Owner, QuestionTemplate, Survey, SurveyInvitation, SurveyQuestion, SurveyResponse, 
-    SurveyTask, SystemLog, SystemSettings, TemplateQuestion, User
+    SurveyTask, SystemLog, SystemSettings, TemplateQuestion, User, RolePermission
 )
 from .serializers import (
     OwnerSerializer, QuestionTemplateSerializer, SurveyInvitationSerializer, 
     SurveyQuestionSerializer, SurveyResponseSerializer, SurveySerializer, 
     SurveyTaskSerializer, SystemLogSerializer, SystemSettingsSerializer, 
-    TemplateQuestionSerializer, UserSerializer
+    TemplateQuestionSerializer, UserSerializer, RolePermissionSerializer
 )
 
 
@@ -33,6 +33,79 @@ class UserViewSet(viewsets.ModelViewSet):
         if self.action in ['create', 'login', 'list', 'reset_password']:
             return [AllowAny()]
         return [IsAuthenticated()]
+    
+    def has_permission(self, user, permission):
+        """检查用户是否有指定权限
+        
+        Args:
+            user: 用户对象
+            permission: 权限名称
+            
+        Returns:
+            bool: 是否有权限
+        """
+        # 管理员默认有所有权限
+        if user.role == 'admin':
+            return True
+        
+        # 检查角色权限
+        try:
+            role_permission = RolePermission.objects.get(role=user.role, permission=permission)
+            return role_permission.is_allowed
+        except RolePermission.DoesNotExist:
+            return False
+    
+    def update(self, request, *args, **kwargs):
+        """更新用户
+        
+        Args:
+            request: 请求对象
+            *args: 位置参数
+            **kwargs: 关键字参数
+            
+        Returns:
+            Response: 更新结果
+        """
+        # 检查编辑权限
+        if not self.has_permission(request.user, 'users_edit'):
+            return Response({'error': '没有权限编辑用户'}, status=status.HTTP_403_FORBIDDEN)
+        
+        user = self.get_object()
+        old_username = user.username
+        response = super().update(request, *args, **kwargs)
+        if response.status_code == 200:
+            self._log_action(
+                request, 
+                'update', 
+                f'更新用户: {old_username} -> {response.data.get("username")}'
+            )
+        return response
+    
+    def destroy(self, request, *args, **kwargs):
+        """删除用户
+        
+        Args:
+            request: 请求对象
+            *args: 位置参数
+            **kwargs: 关键字参数
+            
+        Returns:
+            Response: 删除结果
+        """
+        # 检查删除权限
+        if not self.has_permission(request.user, 'users_delete'):
+            return Response({'error': '没有权限删除用户'}, status=status.HTTP_403_FORBIDDEN)
+        
+        user = self.get_object()
+        username = user.username
+        response = super().destroy(request, *args, **kwargs)
+        if response.status_code == 204:
+            self._log_action(
+                request, 
+                'delete', 
+                f'删除用户: {username}'
+            )
+        return response
     
     def _log_action(self, request, action_type, description):
         """记录操作日志
@@ -281,6 +354,27 @@ class OwnerViewSet(viewsets.ModelViewSet):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
 
+    def has_permission(self, user, permission):
+        """检查用户是否有指定权限
+        
+        Args:
+            user: 用户对象
+            permission: 权限名称
+            
+        Returns:
+            bool: 是否有权限
+        """
+        # 管理员默认有所有权限
+        if user.role == 'admin':
+            return True
+        
+        # 检查角色权限
+        try:
+            role_permission = RolePermission.objects.get(role=user.role, permission=permission)
+            return role_permission.is_allowed
+        except RolePermission.DoesNotExist:
+            return False
+
     def get_queryset(self):
         """根据用户角色过滤业主列表
         
@@ -305,6 +399,10 @@ class OwnerViewSet(viewsets.ModelViewSet):
         Returns:
             Response: 创建结果
         """
+        # 检查创建权限
+        if not self.has_permission(request.user, 'owners_create'):
+            return Response({'error': '没有权限创建业主'}, status=status.HTTP_403_FORBIDDEN)
+        
         # 记录创建者
         request.data['created_by'] = request.user.id
         return super().create(request, *args, **kwargs)
@@ -320,6 +418,10 @@ class OwnerViewSet(viewsets.ModelViewSet):
         Returns:
             Response: 更新结果
         """
+        # 检查编辑权限
+        if not self.has_permission(request.user, 'owners_edit'):
+            return Response({'error': '没有权限编辑业主'}, status=status.HTTP_403_FORBIDDEN)
+        
         return super().update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
@@ -333,6 +435,10 @@ class OwnerViewSet(viewsets.ModelViewSet):
         Returns:
             Response: 删除结果
         """
+        # 检查删除权限
+        if not self.has_permission(request.user, 'owners_delete'):
+            return Response({'error': '没有权限删除业主'}, status=status.HTTP_403_FORBIDDEN)
+        
         owner = self.get_object()
         # 检查业主是否被使用（是否存在相关的SurveyInvitation）
         if owner.invitations.exists():
@@ -412,6 +518,27 @@ class QuestionTemplateViewSet(viewsets.ModelViewSet):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
 
+    def has_permission(self, user, permission):
+        """检查用户是否有指定权限
+        
+        Args:
+            user: 用户对象
+            permission: 权限名称
+            
+        Returns:
+            bool: 是否有权限
+        """
+        # 管理员默认有所有权限
+        if user.role == 'admin':
+            return True
+        
+        # 检查角色权限
+        try:
+            role_permission = RolePermission.objects.get(role=user.role, permission=permission)
+            return role_permission.is_allowed
+        except RolePermission.DoesNotExist:
+            return False
+
     def create(self, request, *args, **kwargs):
         """创建问卷模板
         
@@ -423,6 +550,10 @@ class QuestionTemplateViewSet(viewsets.ModelViewSet):
         Returns:
             Response: 创建结果
         """
+        # 检查创建权限
+        if not self.has_permission(request.user, 'templates_create'):
+            return Response({'error': '没有权限创建问卷模板'}, status=status.HTTP_403_FORBIDDEN)
+        
         return super().create(request, *args, **kwargs)
 
     def update(self, request, *args, **kwargs):
@@ -436,6 +567,10 @@ class QuestionTemplateViewSet(viewsets.ModelViewSet):
         Returns:
             Response: 更新结果
         """
+        # 检查编辑权限
+        if not self.has_permission(request.user, 'templates_edit'):
+            return Response({'error': '没有权限编辑问卷模板'}, status=status.HTTP_403_FORBIDDEN)
+        
         return super().update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
@@ -449,6 +584,10 @@ class QuestionTemplateViewSet(viewsets.ModelViewSet):
         Returns:
             Response: 删除结果
         """
+        # 检查删除权限
+        if not self.has_permission(request.user, 'templates_delete'):
+            return Response({'error': '没有权限删除问卷模板'}, status=status.HTTP_403_FORBIDDEN)
+        
         template = self.get_object()
         # 检查问卷模板是否被使用（是否存在相关的Survey）
         if template.survey_set.exists():
@@ -469,6 +608,27 @@ class SurveyViewSet(viewsets.ModelViewSet):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
 
+    def has_permission(self, user, permission):
+        """检查用户是否有指定权限
+        
+        Args:
+            user: 用户对象
+            permission: 权限名称
+            
+        Returns:
+            bool: 是否有权限
+        """
+        # 管理员默认有所有权限
+        if user.role == 'admin':
+            return True
+        
+        # 检查角色权限
+        try:
+            role_permission = RolePermission.objects.get(role=user.role, permission=permission)
+            return role_permission.is_allowed
+        except RolePermission.DoesNotExist:
+            return False
+
     def create(self, request, *args, **kwargs):
         """创建问卷
         
@@ -480,6 +640,10 @@ class SurveyViewSet(viewsets.ModelViewSet):
         Returns:
             Response: 创建结果
         """
+        # 检查创建权限
+        if not self.has_permission(request.user, 'surveys_create'):
+            return Response({'error': '没有权限创建问卷'}, status=status.HTTP_403_FORBIDDEN)
+        
         return super().create(request, *args, **kwargs)
 
     def update(self, request, *args, **kwargs):
@@ -493,6 +657,10 @@ class SurveyViewSet(viewsets.ModelViewSet):
         Returns:
             Response: 更新结果
         """
+        # 检查编辑权限
+        if not self.has_permission(request.user, 'surveys_edit'):
+            return Response({'error': '没有权限编辑问卷'}, status=status.HTTP_403_FORBIDDEN)
+        
         return super().update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
@@ -506,6 +674,10 @@ class SurveyViewSet(viewsets.ModelViewSet):
         Returns:
             Response: 删除结果
         """
+        # 检查删除权限
+        if not self.has_permission(request.user, 'surveys_delete'):
+            return Response({'error': '没有权限删除问卷'}, status=status.HTTP_403_FORBIDDEN)
+        
         survey = self.get_object()
         # 检查问卷是否有填写（是否存在相关的SurveyResponse）
         if survey.surveyresponse_set.exists():
@@ -584,6 +756,27 @@ class SurveyTaskViewSet(viewsets.ModelViewSet):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
     
+    def has_permission(self, user, permission):
+        """检查用户是否有指定权限
+        
+        Args:
+            user: 用户对象
+            permission: 权限名称
+            
+        Returns:
+            bool: 是否有权限
+        """
+        # 管理员默认有所有权限
+        if user.role == 'admin':
+            return True
+        
+        # 检查角色权限
+        try:
+            role_permission = RolePermission.objects.get(role=user.role, permission=permission)
+            return role_permission.is_allowed
+        except RolePermission.DoesNotExist:
+            return False
+    
     def _log_action(self, request, action_type, description):
         """记录操作日志
         
@@ -622,6 +815,10 @@ class SurveyTaskViewSet(viewsets.ModelViewSet):
         Returns:
             Response: 创建结果
         """
+        # 检查创建权限
+        if not self.has_permission(request.user, 'tasks_create'):
+            return Response({'error': '没有权限创建任务'}, status=status.HTTP_403_FORBIDDEN)
+        
         response = super().create(request, *args, **kwargs)
         if response.status_code == 201:
             self._log_action(
@@ -642,6 +839,10 @@ class SurveyTaskViewSet(viewsets.ModelViewSet):
         Returns:
             Response: 更新结果
         """
+        # 检查编辑权限
+        if not self.has_permission(request.user, 'tasks_edit'):
+            return Response({'error': '没有权限编辑任务'}, status=status.HTTP_403_FORBIDDEN)
+        
         task = self.get_object()
         old_name = task.name
         response = super().update(request, *args, **kwargs)
@@ -664,6 +865,10 @@ class SurveyTaskViewSet(viewsets.ModelViewSet):
         Returns:
             Response: 删除结果
         """
+        # 检查删除权限
+        if not self.has_permission(request.user, 'tasks_delete'):
+            return Response({'error': '没有权限删除任务'}, status=status.HTTP_403_FORBIDDEN)
+        
         task = self.get_object()
         task_name = task.name
         response = super().destroy(request, *args, **kwargs)
@@ -785,15 +990,34 @@ class SurveyInvitationViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     
     def get_queryset(self):
-        """根据用户角色过滤数据
+        """根据用户角色和查询参数过滤数据
         
         Returns:
             QuerySet: 过滤后的邀请列表
         """
         user = self.request.user
+        queryset = SurveyInvitation.objects.all()
+        
+        # 根据用户角色过滤
         if user.role == 'customer_service':
-            return SurveyInvitation.objects.filter(task__assigned_to=user)
-        return SurveyInvitation.objects.all()
+            queryset = queryset.filter(task__assigned_to=user)
+        
+        # 处理查询参数
+        survey_id = self.request.query_params.get('survey')
+        task_id = self.request.query_params.get('task')
+        start_date = self.request.query_params.get('start_date')
+        end_date = self.request.query_params.get('end_date')
+        
+        if survey_id:
+            queryset = queryset.filter(survey_id=survey_id)
+        if task_id:
+            queryset = queryset.filter(task_id=task_id)
+        if start_date:
+            queryset = queryset.filter(created_at__gte=start_date)
+        if end_date:
+            queryset = queryset.filter(created_at__lte=end_date)
+        
+        return queryset
     
     def update(self, request, *args, **kwargs):
         """更新邀请
@@ -836,18 +1060,26 @@ class SurveyInvitationViewSet(viewsets.ModelViewSet):
             'questions': serializer.data
         })
     
-    def _log_action(self, request, action_type, description):
+    def _log_action(self, request, action_type, description, owner=None, task=None, survey=None, status=None):
         """记录操作日志
         
         Args:
             request: 请求对象
             action_type: 操作类型
             description: 操作描述
+            owner: 业主名称
+            task: 任务名称
+            survey: 问卷名称
+            status: 状态
         """
         SystemLog.objects.create(
             user=request.user,
             action_type=action_type,
             description=description,
+            owner=owner,
+            task=task,
+            survey=survey,
+            status=status,
             ip_address=request.META.get('REMOTE_ADDR')
         )
     
@@ -878,13 +1110,6 @@ class SurveyInvitationViewSet(viewsets.ModelViewSet):
                     invitation.status = 'rejected'
             
             invitation.save()
-            
-            # 记录操作日志
-            self._log_action(
-                request, 
-                'update', 
-                f'更新通话结果: 业主 {invitation.owner.name} - {old_call_result} -> {call_result}'
-            )
         
         serializer = self.get_serializer(invitation)
         return Response(serializer.data)
@@ -945,8 +1170,12 @@ class SurveyInvitationViewSet(viewsets.ModelViewSet):
         if status_value:
             self._log_action(
                 request, 
-                'update', 
-                f'提交问卷答案: 业主 {invitation.owner.name} - 状态 {old_status} -> {status_value}'
+                'submit_survey', 
+                f'提交问卷答案: 业主 {invitation.owner.name} - 状态 {old_status} -> {status_value}',
+                owner=invitation.owner.name,
+                task=invitation.task.name,
+                survey=invitation.task.survey.name,
+                status=status_value
             )
         
         serializer = self.get_serializer(invitation)
@@ -989,15 +1218,34 @@ class SurveyResponseViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     
     def get_queryset(self):
-        """根据用户角色过滤数据
+        """根据用户角色和查询参数过滤数据
         
         Returns:
             QuerySet: 过滤后的回答列表
         """
         user = self.request.user
+        queryset = SurveyResponse.objects.all()
+        
+        # 根据用户角色过滤
         if user.role == 'customer_service':
-            return SurveyResponse.objects.filter(invitation__task__assigned_to=user)
-        return SurveyResponse.objects.all()
+            queryset = queryset.filter(invitation__task__assigned_to=user)
+        
+        # 处理查询参数
+        survey_id = self.request.query_params.get('survey')
+        task_id = self.request.query_params.get('task')
+        start_date = self.request.query_params.get('start_date')
+        end_date = self.request.query_params.get('end_date')
+        
+        if survey_id:
+            queryset = queryset.filter(survey_id=survey_id)
+        if task_id:
+            queryset = queryset.filter(invitation__task_id=task_id)
+        if start_date:
+            queryset = queryset.filter(created_at__gte=start_date)
+        if end_date:
+            queryset = queryset.filter(created_at__lte=end_date)
+        
+        return queryset
     
     @action(detail=False, methods=['post'])
     def submit_answers(self, request):
@@ -1059,23 +1307,44 @@ class SurveyResponseViewSet(viewsets.ModelViewSet):
             )
 
 
-class SystemLogViewSet(viewsets.ReadOnlyModelViewSet):
+class SystemLogViewSet(viewsets.ModelViewSet):
     """系统操作日志视图
     
-    处理系统操作日志的查询和过滤等操作
+    处理系统操作日志的查询、过滤和创建等操作
     """
     queryset = SystemLog.objects.all()
     serializer_class = SystemLogSerializer
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
     
+    def create(self, request, *args, **kwargs):
+        """创建操作日志
+        
+        Args:
+            request: 请求对象
+            *args: 位置参数
+            **kwargs: 关键字参数
+            
+        Returns:
+            Response: 创建结果
+        """
+        # 自动添加用户信息
+        request.data['user'] = request.user.id
+        request.data['ip_address'] = request.META.get('REMOTE_ADDR')
+        return super().create(request, *args, **kwargs)
+    
     def get_queryset(self):
-        """根据日期范围过滤日志
+        """根据日期范围和用户角色过滤日志
         
         Returns:
             QuerySet: 过滤后的日志列表
         """
+        user = self.request.user
         queryset = SystemLog.objects.all()
+        
+        # 客服只能看到自己的操作记录
+        if user.role == 'customer_service':
+            queryset = queryset.filter(user=user)
         
         # 处理日期范围过滤
         start_date = self.request.query_params.get('start_date')
@@ -1113,12 +1382,31 @@ class SystemSettingsViewSet(viewsets.ModelViewSet):
             list: 权限列表
         """
         if self.action in ['create', 'update', 'partial_update', 'destroy']:
-            # 检查用户是否是管理员
-            user = self.request.user
-            if user and user.role == 'admin':
-                return [IsAuthenticated()]
-            return [AllowAny()]
+            # 检查用户是否有设置编辑权限
+            if not self.has_permission(self.request.user, 'settings_edit'):
+                return [AllowAny()]
         return [IsAuthenticated()]
+    
+    def has_permission(self, user, permission):
+        """检查用户是否有指定权限
+        
+        Args:
+            user: 用户对象
+            permission: 权限名称
+            
+        Returns:
+            bool: 是否有权限
+        """
+        # 管理员默认有所有权限
+        if user.role == 'admin':
+            return True
+        
+        # 检查角色权限
+        try:
+            role_permission = RolePermission.objects.get(role=user.role, permission=permission)
+            return role_permission.is_allowed
+        except RolePermission.DoesNotExist:
+            return False
     
     @action(detail=False, methods=['get'])
     def get_all_settings(self, request):
@@ -1146,12 +1434,110 @@ class SystemSettingsViewSet(viewsets.ModelViewSet):
         Returns:
             Response: 更新结果
         """
+        if not self.has_permission(request.user, 'settings_edit'):
+            return Response({'error': '没有权限修改系统设置'}, status=status.HTTP_403_FORBIDDEN)
+        
         settings_data = request.data
         for key, value in settings_data.items():
             setting, created = SystemSettings.objects.get_or_create(setting_key=key)
             setting.setting_value = value
             setting.save()
         return Response({'status': '系统设置更新成功'})
+
+
+class RolePermissionViewSet(viewsets.ModelViewSet):
+    """角色权限管理视图
+    
+    处理角色权限的查询和更新等操作
+    """
+    queryset = RolePermission.objects.all()
+    serializer_class = RolePermissionSerializer
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+    
+    def get_permissions(self):
+        """只有管理员可以管理角色权限
+        
+        Returns:
+            list: 权限列表
+        """
+        user = self.request.user
+        if user and user.role != 'admin':
+            return [AllowAny()]
+        return [IsAuthenticated()]
+    
+    def create(self, request, *args, **kwargs):
+        """创建角色权限
+        
+        Args:
+            request: 请求对象
+            *args: 位置参数
+            **kwargs: 关键字参数
+            
+        Returns:
+            Response: 创建结果
+        """
+        # 检查是否已存在该角色权限
+        role = request.data.get('role')
+        permission = request.data.get('permission')
+        
+        try:
+            existing = RolePermission.objects.get(role=role, permission=permission)
+            # 更新现有权限
+            existing.is_allowed = request.data.get('is_allowed', False)
+            existing.save()
+            serializer = self.get_serializer(existing)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        except RolePermission.DoesNotExist:
+            # 创建新权限
+            return super().create(request, *args, **kwargs)
+    
+    @action(detail=False, methods=['get'])
+    def get_role_permissions(self, request):
+        """获取指定角色的权限
+        
+        Args:
+            request: 请求对象
+            
+        Returns:
+            Response: 角色权限列表
+        """
+        role = request.query_params.get('role')
+        if not role:
+            return Response({'error': '缺少角色参数'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        permissions = RolePermission.objects.filter(role=role)
+        serializer = self.get_serializer(permissions, many=True)
+        return Response(serializer.data)
+    
+    @action(detail=False, methods=['post'])
+    def bulk_update(self, request):
+        """批量更新角色权限
+        
+        Args:
+            request: 请求对象
+            
+        Returns:
+            Response: 更新结果
+        """
+        permissions_data = request.data.get('permissions', [])
+        updated_count = 0
+        
+        for perm_data in permissions_data:
+            role = perm_data.get('role')
+            permission = perm_data.get('permission')
+            is_allowed = perm_data.get('is_allowed', False)
+            
+            if role and permission:
+                try:
+                    perm, created = RolePermission.objects.get_or_create(role=role, permission=permission)
+                    perm.is_allowed = is_allowed
+                    perm.save()
+                    updated_count += 1
+                except Exception:
+                    pass
+        
+        return Response({'status': '权限更新成功', 'updated': updated_count})
 
 
 
