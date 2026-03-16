@@ -1,4 +1,11 @@
 
+import os
+import django
+
+# 设置Django环境
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'satisfaction_survey_project.settings')
+django.setup()
+
 from core.models import RolePermission
 
 # 所有权限列表
