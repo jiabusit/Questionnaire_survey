@@ -2,7 +2,7 @@
 import axios from 'axios';
 
 // 使用相对路径，依赖于 package.json 中的 proxy 配置
-const API_BASE_URL = '';
+const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || '';
 
 // 创建 axios 实例
 const api = axios.create({
